@@ -49,7 +49,11 @@ Fonti consultate il 22 settembre 2026:
 6. **Identità visiva coerente.** Tema scuro blu ardesia, accento verde acqua,
    superfici arrotondate, titoli gerarchici, spaziature regolari e colonne con
    larghezza massima su tablet. Testo e icone delle azioni non dipendono solo
-   dal colore.
+   dal colore. Lo schema colori definisce tutti i ruoli `surfaceContainer*`, così
+   menu, fogli e dialoghi restano nella stessa famiglia tonale. Accenti retrò
+   misurati: etichette monospazio, scanline leggere, copertine generate dal
+   titolo e finestra terminale con cursore. I pulsanti HUD in gioco hanno un
+   bordo e un feedback visivo alla pressione.
 
 ## Verifiche d'uso consigliate su dispositivo
 

@@ -3,6 +3,12 @@ package org.dosboxplus.ui
 import android.content.Context
 import android.content.res.Configuration
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -17,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.CancellationException
@@ -92,20 +99,26 @@ private val stagingMutex = Mutex()
     DisposableEffect(game.id) {
         onDispose { audio.stop(); DosboxNative.stop() }
     }
-    Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding(), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Color.Black).then(if (prepared) Modifier else Modifier.appBackground()).safeDrawingPadding(), contentAlignment = Alignment.Center) {
         if (!prepared) Column(Modifier.widthIn(max = 420.dp).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            GameCover(game.title, size = 88.dp)
+            androidx.compose.material3.Text(game.title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(4.dp))
             if (launchError != null) {
-                Text("Avvio non riuscito", style = MaterialTheme.typography.titleLarge)
-                Text(launchError!!, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(onClick = { attempt++ }) { Text("Riprova") }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.error)
+                    Text("Avvio non riuscito", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error)
+                }
+                Text(launchError!!, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                Button(onClick = { attempt++ }, modifier = Modifier.heightIn(min = 48.dp)) { Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Riprova") }
             } else if (ended) {
-                Text("Sessione terminata", style = MaterialTheme.typography.titleLarge)
-                Text("Puoi riavviare il gioco oppure tornare alla libreria.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(onClick = { attempt++ }) { Text("Riavvia gioco") }
+                Text("Sessione terminata", style = MaterialTheme.typography.titleMedium)
+                Text("Puoi riavviare il gioco oppure tornare alla libreria.", color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                Button(onClick = { attempt++ }, modifier = Modifier.heightIn(min = 48.dp)) { Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Riavvia gioco") }
             } else {
-                CircularProgressIndicator()
+                LinearProgressIndicator(Modifier.widthIn(max = 220.dp).fillMaxWidth(), trackColor = MaterialTheme.colorScheme.surfaceContainerHighest)
                 Text("Prepariamo i file del gioco…", style = MaterialTheme.typography.titleMedium)
-                Text("La prima schermata apparirà al termine della preparazione.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("La prima schermata apparirà al termine della preparazione.", color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
             }
         } else {
             AndroidView(
@@ -140,25 +153,36 @@ private fun writeRuntimeConfig(context: Context, game: GameEntry): String {
     }
 }
 
+private val HudFill = Color(0xff1d2530)
+private val HudPressed = Color(0xff2f8f7c)
+
 @Composable private fun RuntimeHudButton(control: Control, modifier: Modifier, dispatcher: InputDispatcher, openKeyboard: () -> Unit) {
     val shape = if (control.type == ControlType.BUTTON) CircleShape else RoundedCornerShape(12.dp)
+    var pressed by remember { mutableStateOf(false) }
     Box(
-        modifier.alpha(control.opacity).background(Color(0xff313944), shape)
+        modifier.alpha(control.opacity).background(if (pressed) HudPressed else HudFill, shape)
+            .border(1.5.dp, Color.White.copy(alpha = if (pressed) .8f else .4f), shape)
             .pointerInput(control.id, control.action, control.trigger) {
                 detectTapGestures(onPress = {
-                    if (control.type == ControlType.KEYBOARD) {
-                        if (tryAwaitRelease()) openKeyboard()
-                    } else if (control.trigger == ControlTrigger.HOLD) {
-                        dispatcher.press(control.action)
-                        try { tryAwaitRelease() } finally { dispatcher.release(control.action) }
-                    } else if (tryAwaitRelease()) dispatcher.execute(control.action)
+                    pressed = true
+                    try { onHudPress(control, dispatcher, openKeyboard) } finally { pressed = false }
                 })
             }, contentAlignment = Alignment.Center
     ) {
         if (control.type != ControlType.BUTTON || !HudArtwork(control.image, Modifier.fillMaxSize()))
-            Text(control.label.ifBlank { runtimeIcon(control.type) }, color = Color.White,
+            Text(control.label.ifBlank { runtimeIcon(control.type) }, color = Color.White, fontWeight = FontWeight.SemiBold,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(4.dp))
     }
+}
+
+/** Shared press semantics: keyboard opens on release, HOLD mirrors the finger, TAP fires on release. */
+private suspend fun androidx.compose.foundation.gestures.PressGestureScope.onHudPress(control: Control, dispatcher: InputDispatcher, openKeyboard: () -> Unit) {
+    if (control.type == ControlType.KEYBOARD) {
+        if (tryAwaitRelease()) openKeyboard()
+    } else if (control.trigger == ControlTrigger.HOLD) {
+        dispatcher.press(control.action)
+        try { tryAwaitRelease() } finally { dispatcher.release(control.action) }
+    } else if (tryAwaitRelease()) dispatcher.execute(control.action)
 }
 
 @Composable private fun DirectionPad(control: Control, modifier: Modifier, dispatcher: InputDispatcher) {
@@ -172,9 +196,11 @@ private fun writeRuntimeConfig(context: Context, game: GameEntry): String {
 
 @Composable private fun DirectionKey(label: String, scanCode: Int, modifier: Modifier, dispatcher: InputDispatcher) {
     val action = remember(scanCode) { InputAction.Key(scanCode) }
-    Box(modifier.background(Color(0xff313944), RoundedCornerShape(8.dp)).pointerInput(scanCode) {
-        detectTapGestures(onPress = { dispatcher.press(action); try { tryAwaitRelease() } finally { dispatcher.release(action) } })
-    }, contentAlignment = Alignment.Center) { Text(label, color = Color.White) }
+    var pressed by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(10.dp)
+    Box(modifier.background(if (pressed) HudPressed else HudFill, shape).border(1.5.dp, Color.White.copy(alpha = if (pressed) .8f else .4f), shape).pointerInput(scanCode) {
+        detectTapGestures(onPress = { pressed = true; dispatcher.press(action); try { tryAwaitRelease() } finally { dispatcher.release(action); pressed = false } })
+    }, contentAlignment = Alignment.Center) { Text(label, color = Color.White, fontWeight = FontWeight.Bold) }
 }
 
 private fun runtimeIcon(type: ControlType) = when (type) { ControlType.BUTTON -> "A"; ControlType.DPAD -> "✚"; ControlType.JOYSTICK -> "●"; ControlType.MOUSE -> "⌁"; ControlType.KEYBOARD -> "⌨" }
@@ -188,12 +214,24 @@ private fun runtimeIcon(type: ControlType) = when (type) { ControlType.BUTTON ->
         listOf("SHIFT" to 42, "Z" to 44, "X" to 45, "C" to 46, "V" to 47, "B" to 48, "N" to 49, "M" to 50, "←" to 75, "↑" to 72, "↓" to 80, "→" to 77),
         listOf("CTRL" to 29, "ALT" to 56, "SPACE" to 57, "TAB" to 15, "BACK" to 14)
     ) }
-    Surface(modifier.fillMaxWidth().fillMaxHeight(.58f), color = Color(0xee151a21), tonalElevation = 8.dp) {
-        Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { TextButton(onClick = close) { Text("Chiudi tastiera") } }
-            rows.forEach { row -> Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+    Surface(modifier.fillMaxWidth().fillMaxHeight(.58f), color = Color(0xf00c1118), shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth().padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Text("DOS KEYBOARD", style = MonoLabel, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                TextButton(onClick = close) { Icon(Icons.Default.Close, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Chiudi tastiera") }
+            }
+            rows.forEach { row -> Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 row.forEach { (label, code) ->
-                    OutlinedButton(onClick = { scope.launch { dispatcher.execute(InputAction.Key(code)) } }, modifier = Modifier.weight(if (label == "SPACE") 3f else 1f).fillMaxHeight(), contentPadding = PaddingValues(1.dp)) { Text(label, maxLines = 1) }
+                    val special = label.length > 1 && label !in listOf("←", "↑", "↓", "→")
+                    FilledTonalButton(onClick = { scope.launch { dispatcher.execute(InputAction.Key(code)) } },
+                        modifier = Modifier.weight(if (label == "SPACE") 3f else 1f).fillMaxHeight(), contentPadding = PaddingValues(1.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = if (special) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerHighest,
+                            contentColor = if (special) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)) {
+                        Text(label, maxLines = 1, style = if (special) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge)
+                    }
                 }
             } }
         }

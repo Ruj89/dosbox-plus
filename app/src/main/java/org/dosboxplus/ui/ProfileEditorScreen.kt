@@ -2,6 +2,7 @@ package org.dosboxplus.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,8 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.Saver
@@ -26,6 +26,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -132,8 +135,8 @@ fun ProfileEditorScreen(initial: Profile, title: String, onSave: (Profile) -> Un
     }
     val selected = controls().firstOrNull { it.id == selectedId }
 
-    Surface(color = MaterialTheme.colorScheme.background) {
-        Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).appBackground()) {
+        Scaffold(snackbarHost = { SnackbarHost(snackbar) }, containerColor = Color.Transparent) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                      IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Torna alla libreria")) }
@@ -159,11 +162,15 @@ fun ProfileEditorScreen(initial: Profile, title: String, onSave: (Profile) -> Un
                             DropdownMenuItem(text = { Text("Come funziona l'editor") }, onClick = { fileMenu = false; showHelp = true })
                         }
                     }
-                    Button(onClick = { endGesture(); onSave(profile) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Salva") }
+                    Button(onClick = { endGesture(); onSave(profile) }, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(start = 14.dp, end = 18.dp)) {
+                        Icon(Icons.Default.Check, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Salva")
+                    }
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
                         TextButton(onClick = { orientationMenu = true }) {
+                            Box(Modifier.padding(end = 8.dp).size(if (orientation == HudOrientation.LANDSCAPE) 18.dp else 11.dp, if (orientation == HudOrientation.LANDSCAPE) 11.dp else 18.dp)
+                                .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(3.dp)))
                             Text(if (orientation == HudOrientation.LANDSCAPE) "Orizzontale" else "Verticale")
                             Icon(Icons.Default.KeyboardArrowDown, contentDescription = null)
                         }
@@ -181,17 +188,27 @@ fun ProfileEditorScreen(initial: Profile, title: String, onSave: (Profile) -> Un
                     IconButton(enabled = redo.isNotEmpty(), onClick = {
                         endGesture(); undo += profile; profile = redo.removeAt(redo.lastIndex); placementId = null
                     }, modifier = Modifier.semantics { contentDescription = localized(context, "Ripristina modifica") }) { Text("↷", style = MaterialTheme.typography.headlineSmall) }
-                    OutlinedButton(onClick = { endGesture(); testMode = !testMode; placementId = null }) { Text(if (testMode) "Modifica" else "Prova") }
+                    FilledTonalButton(onClick = { endGesture(); testMode = !testMode; placementId = null }, contentPadding = PaddingValues(start = 12.dp, end = 16.dp),
+                        colors = if (testMode) ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer)
+                            else ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.onSurface)) {
+                        Icon(if (testMode) Icons.Default.Edit else Icons.Default.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                        Text(if (testMode) "Modifica" else "Prova")
+                    }
                 }
                 if (!testMode) ControlPalette(onAddKey = { keyPicker = true }, onAdd = { addControl(it) }, onPresets = { presetPicker = true })
-                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.small, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { Text(
-                    when {
-                        testMode -> testFeedback
-                        placementId != null -> "Ora scegli il posto: tocca l'anteprima o trascina il pulsante."
-                        selected != null -> "Trascina per spostare. In Modifica puoi cambiare nome, tasto e dimensioni."
-                        else -> "Tocca un controllo per sceglierlo, oppure aggiungi un nuovo pulsante."
-                    }, modifier = Modifier.fillMaxWidth().padding(10.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer
-                ) }
+                val hintAccent = if (testMode) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
+                Surface(color = hintAccent.copy(alpha = .10f), shape = MaterialTheme.shapes.small, border = BorderStroke(1.dp, hintAccent.copy(alpha = .3f)),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(if (testMode) Icons.Default.PlayArrow else Icons.Default.Info, null, tint = hintAccent, modifier = Modifier.size(18.dp))
+                        Text(when {
+                            testMode -> testFeedback
+                            placementId != null -> "Ora scegli il posto: tocca l'anteprima o trascina il pulsante."
+                            selected != null -> "Trascina per spostare. In Modifica puoi cambiare nome, tasto e dimensioni."
+                            else -> "Tocca un controllo per sceglierlo, oppure aggiungi un nuovo pulsante."
+                        }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(8.dp)) {
                     val properties: @Composable (Modifier) -> Unit = { modifier ->
                         ControlProperties(selected, modifier, ::updateControl, ::beginGesture, ::endGesture,
@@ -227,13 +244,16 @@ fun ProfileEditorScreen(initial: Profile, title: String, onSave: (Profile) -> Un
                     } else {
                         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             canvas(Modifier.weight(1f).fillMaxWidth())
-                            if (!testMode) Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.medium) {
-                                Row(Modifier.fillMaxWidth().heightIn(min = 80.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (!testMode) PanelCard(Modifier.fillMaxWidth()) {
+                                Row(Modifier.fillMaxWidth().heightIn(min = 80.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    IconTile(if (selected == null) Icons.Default.Add else Icons.Default.Edit, size = 40.dp,
+                                        container = if (selected == null) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.primaryContainer,
+                                        tint = if (selected == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
                                     Column(Modifier.weight(1f)) {
                                         Text(selected?.let { it.label.ifBlank { controlName(it.type) } } ?: "Scegli un controllo", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                                         Text(selected?.let(::actionDescription) ?: "Poi tocca Modifica per personalizzarlo.", maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    OutlinedButton(enabled = selected != null, onClick = { propertiesOpen = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Modifica") }
+                                    FilledTonalButton(enabled = selected != null, onClick = { propertiesOpen = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Modifica") }
                                 }
                             }
                         }
@@ -277,7 +297,9 @@ fun ProfileEditorScreen(initial: Profile, title: String, onSave: (Profile) -> Un
     var otherControls by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = onAddKey, modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 10.dp)) { Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Pulsante") }
-        OutlinedButton(onClick = onPresets, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 10.dp)) { Text("Preset") }
+        OutlinedButton(onClick = onPresets, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(start = 10.dp, end = 12.dp)) {
+            Icon(Icons.Default.Star, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.tertiary); Spacer(Modifier.width(4.dp)); Text("Preset")
+        }
         Box {
             OutlinedButton(onClick = { otherControls = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Altri"); Icon(Icons.Default.KeyboardArrowDown, null) }
             DropdownMenu(expanded = otherControls, onDismissRequest = { otherControls = false }) {
@@ -296,15 +318,24 @@ fun ProfileEditorScreen(initial: Profile, title: String, onSave: (Profile) -> Un
     onGestureCancel: () -> Unit, onTest: (Control) -> Unit
 ) {
     val place by rememberUpdatedState(onPlace)
-    Surface(modifier, color = Color(0xff080b0f), shape = RoundedCornerShape(10.dp)) {
+    val gridColor = MaterialTheme.colorScheme.primary.copy(alpha = .06f)
+    Surface(modifier, color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.Center) {
             val ratio = if (orientation == HudOrientation.LANDSCAPE) 16f / 9f else 9f / 16f
             val width = minOf(maxWidth, maxHeight * ratio)
             val height = width / ratio
-            BoxWithConstraints(Modifier.size(width, height).clip(RoundedCornerShape(4.dp))
-                .background(Color(0xff202b38)).border(1.dp, MaterialTheme.colorScheme.outline)
+            BoxWithConstraints(Modifier.size(width, height).clip(RoundedCornerShape(8.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xff1c2836), Color(0xff111a24))))
+                .drawBehind {
+                    val step = size.minDimension / 8f
+                    var x = step; while (x < size.width) { drawLine(gridColor, Offset(x, 0f), Offset(x, size.height)); x += step }
+                    var y = step; while (y < size.height) { drawLine(gridColor, Offset(0f, y), Offset(size.width, y)); y += step }
+                }
+                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .6f), RoundedCornerShape(8.dp))
                 .pointerInput(testMode) { if (!testMode) detectTapGestures { place(it.x / size.width, it.y / size.height) } }) {
-                Text(if (controls.isEmpty()) "Il tuo schermo, i tuoi pulsanti.\nScegli un Preset o tocca + Pulsante." else "ANTEPRIMA DELLO SCHERMO", color = Color(0xffb2c3d6), style = MaterialTheme.typography.bodySmall, modifier = Modifier.align(Alignment.Center).padding(16.dp))
+                Text(if (controls.isEmpty()) "Il tuo schermo, i tuoi pulsanti.\nScegli un Preset o tocca + Pulsante." else "ANTEPRIMA DELLO SCHERMO", color = if (controls.isEmpty()) Color(0xffb2c3d6) else Color(0xff5d7085),
+                    style = if (controls.isEmpty()) MaterialTheme.typography.bodyMedium else MonoLabel, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.align(Alignment.Center).padding(16.dp))
                 controls.sortedBy { it.zIndex }.forEach { control ->
                     key(control.id) {
                         EditableHudControl(control, control.id == selectedId, testMode,
@@ -335,8 +366,8 @@ fun ProfileEditorScreen(initial: Profile, title: String, onSave: (Profile) -> Un
     Box(Modifier.offset { IntOffset((control.x * canvasWidthPx).roundToInt(), (control.y * canvasHeightPx).roundToInt()) }
         .size(canvasWidth * control.width, canvasHeight * control.height).zIndex(control.zIndex.toFloat())) {
         Box(Modifier.fillMaxSize().alpha(if (selected && !testMode) maxOf(.4f, control.opacity) else control.opacity)
-            .background(if (pressed) Color(0xff258650) else if (selected && !testMode) Color(0xff276557) else Color(0xff303945), shape)
-            .border(if (selected && !testMode) 2.dp else 1.dp, if (selected) Color(0xff80e0ce) else Color(0xff8494a6), shape)
+            .background(if (pressed) MaterialTheme.colorScheme.primary.copy(alpha = .55f) else if (selected && !testMode) MaterialTheme.colorScheme.primaryContainer else Color(0xff1f2833), shape)
+            .border(if (selected && !testMode) 2.dp else 1.dp, if (selected && !testMode) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = .38f), shape)
             .semantics(mergeDescendants = true) {
                  contentDescription = "${localized(context, control.label.ifBlank { controlName(control.type) })}: ${localized(context, actionDescription(control))}"
                  stateDescription = localized(context, if (selected) "Selezionato" else "Non selezionato")
@@ -367,7 +398,7 @@ fun ProfileEditorScreen(initial: Profile, title: String, onSave: (Profile) -> Un
                 Text(control.label.ifBlank { controlIcon(control.type) }, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(4.dp))
         }
         if (selected && !testMode) Box(Modifier.align(Alignment.BottomEnd).size(32.dp)
-            .background(Color(0xffd9ecff), RoundedCornerShape(6.dp)).semantics { contentDescription = localized(context, "Trascina per ridimensionare") }
+            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(topStart = 10.dp, bottomEnd = 6.dp)).semantics { contentDescription = localized(context, "Trascina per ridimensionare") }
             .pointerInput(control.id, canvasWidthPx, canvasHeightPx) {
                 var resized = current
                 detectDragGestures(onDragStart = { resized = current; start() }, onDragEnd = { end() }, onDragCancel = { cancel() }) { change, drag ->
@@ -377,7 +408,7 @@ fun ProfileEditorScreen(initial: Profile, title: String, onSave: (Profile) -> Un
                         (resized.height + drag.y / canvasHeightPx).coerceAtMost(1f - resized.y))
                     update(resized)
                 }
-            }, contentAlignment = Alignment.Center) { Text("↘", color = Color(0xff101318)) }
+            }, contentAlignment = Alignment.Center) { Text("↘", color = MaterialTheme.colorScheme.onPrimary, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
     }
 }
 
@@ -403,12 +434,14 @@ fun ProfileEditorScreen(initial: Profile, title: String, onSave: (Profile) -> Un
             } catch (error: Exception) { imageError = error.message ?: "Immagine non leggibile." }
         }
     }
-    Surface(modifier, color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.medium) {
-        if (control == null) Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    PanelCard(modifier) {
+        if (control == null) Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Un controllo alla volta", style = MaterialTheme.typography.titleMedium)
-            GuideStep("1", "Scegli", "Tocca un controllo nell'anteprima o aggiungi un pulsante.")
-            GuideStep("2", "Personalizza", "Qui potrai cambiarne nome, tasto e aspetto.")
-            GuideStep("3", "Salva", "Le modifiche saranno applicate quando premi Salva.")
+            Column {
+                GuideStep("1", "Scegli", "Tocca un controllo nell'anteprima o aggiungi un pulsante.", connector = true)
+                GuideStep("2", "Personalizza", "Qui potrai cambiarne nome, tasto e aspetto.", connector = true)
+                GuideStep("3", "Salva", "Le modifiche saranno applicate quando premi Salva.")
+            }
         }
         else key(control.id) {
             LazyColumn(Modifier.padding(horizontal = 14.dp), contentPadding = PaddingValues(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -423,8 +456,9 @@ fun ProfileEditorScreen(initial: Profile, title: String, onSave: (Profile) -> Un
                                 row.forEach { (name, drawable) ->
                                     val id = "icon:$name"
                                     Box(Modifier.weight(1f).sizeIn(minHeight = 48.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (control.image == id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (control.image == id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest)
+                                        .border(1.dp, if (control.image == id) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(10.dp))
                                         .clickable { onUpdate(control.copy(image = id)); imageError = null }
                                         .semantics { contentDescription = "Icona $name" }, contentAlignment = Alignment.Center) {
                                         Icon(androidx.compose.ui.res.painterResource(drawable), contentDescription = null, modifier = Modifier.size(26.dp))
@@ -471,7 +505,9 @@ fun ProfileEditorScreen(initial: Profile, title: String, onSave: (Profile) -> Un
                 }
                 item { Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedButton(onClick = { onDuplicate(control) }, modifier = Modifier.weight(1f)) { Text("Duplica") }
-                    Button(onClick = { onDelete(control) }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xff8c2e35)), modifier = Modifier.weight(1f)) { Text("Elimina") }
+                    Button(onClick = { onDelete(control) }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer), modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.Delete, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Elimina")
+                    }
                 } }
             }
         }

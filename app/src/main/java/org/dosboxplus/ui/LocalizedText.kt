@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 
@@ -44,11 +45,12 @@ internal fun localized(context: Context, text: String): String {
     fontSize: TextUnit = TextUnit.Unspecified, fontWeight: FontWeight? = null,
     fontFamily: FontFamily? = null, letterSpacing: TextUnit = TextUnit.Unspecified,
     lineHeight: TextUnit = TextUnit.Unspecified, maxLines: Int = Int.MAX_VALUE,
-    overflow: TextOverflow = TextOverflow.Clip, style: TextStyle = androidx.compose.material3.LocalTextStyle.current
+    overflow: TextOverflow = TextOverflow.Clip, style: TextStyle = androidx.compose.material3.LocalTextStyle.current,
+    textAlign: TextAlign? = null
 ) {
     androidx.compose.material3.Text(localized(LocalContext.current, text), modifier, color, fontSize,
         fontWeight = fontWeight, fontFamily = fontFamily, letterSpacing = letterSpacing,
-        lineHeight = lineHeight, maxLines = maxLines, overflow = overflow, style = style)
+        textAlign = textAlign, lineHeight = lineHeight, maxLines = maxLines, overflow = overflow, style = style)
 }
 
 private val translations = mapOf(
@@ -81,7 +83,7 @@ private val translations = mapOf(
     "Non riusciamo ad accedere a questa cartella. Scegline una nella memoria del telefono e consenti l'accesso." to "We can't access this folder. Choose one on your phone and grant access.",
     "Non è stato possibile leggere la cartella. Riprova oppure scegli una cartella diversa." to "Could not read the folder. Try again or choose another folder.",
     "Non è stato possibile salvare il gioco. Riprova." to "Could not save the game. Try again.",
-    "Il mio gioco" to "My game", "Gioco" to "Game", "Continua con questa cartella" to "Continue with this folder", "Scegli la cartella del gioco" to "Choose the game folder",
+    "Libreria" to "Library", "Il mio gioco" to "My game", "Gioco" to "Game", "Continua con questa cartella" to "Continue with this folder", "Scegli la cartella del gioco" to "Choose the game folder",
     "Aggiungi alla libreria" to "Add to library", "Gioca ora" to "Play now", "Riprova" to "Try again", "Cambia cartella" to "Change folder",
     "Partiamo dai file" to "Start with the files", "Scegli la cartella che contiene il gioco sul tuo telefono." to "Choose the folder containing the game on your phone.",
     "Hai un archivio ZIP?" to "Have a ZIP archive?", "Estrailo prima con il gestore file. Il gioco deve trovarsi in una normale cartella." to "Extract it with your file manager first. The game must be in a regular folder.",
