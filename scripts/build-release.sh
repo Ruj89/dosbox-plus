@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build release APK firmati + esporta le chiavi per firme future.
+# Compila l'APK release firmato ed esporta le chiavi per firme future.
 # Uso: bash scripts/build-release.sh
 set -euo pipefail
 
@@ -62,7 +62,7 @@ docker run --rm \
         export RELEASE_KEY_PASSWORD="$(cat $KEY_PASS_FILE)"
 
         gradle --no-daemon --console=plain assembleRelease
-        cp app/build/outputs/apk/release/*.apk /dist/
+        cp app/build/outputs/apk/release/app-release.apk /dist/
 
         # Esporta chiavi per firme future: keystore + cert + password + istruzioni.
         mkdir -p /dist/release-keys
@@ -73,16 +73,16 @@ docker run --rm \
         cp "$ALIAS_FILE" /dist/release-keys/key.alias
         chmod 600 /dist/release-keys/dosbox-plus-release.jks \
             /dist/release-keys/store.password /dist/release-keys/key.password
-        ( cd /dist && sha256sum app-*-release.apk > release-keys/release-apks.sha256 )
+        ( cd /dist && sha256sum app-release.apk > release-keys/release-apks.sha256 )
         # Rende i file leggibili per lo host (il bind-mount crea file owned root).
-        chown --reference=/dist -R /dist/app-*-release.apk /dist/release-keys || true
+        chown --reference=/dist -R /dist/app-release.apk /dist/release-keys || true
         cat > /dist/release-keys/README.txt <<EOF
 DOSBox Plus - chiavi di firma release
 =====================================
 - dosbox-plus-release.jks : keystore da conservare (SEGRETO, non committare).
 - store.password / key.password / key.alias : password e alias (SEGRETI).
 - dosbox-plus-release-cert.pem : certificato pubblico (condivisibile).
-- release-apks.sha256 : checksum degli APK appena compilati.
+- release-apks.sha256 : checksum per il nuovo APK.
 
 Per firmare di nuovo una futura build release, riesegui:
   bash scripts/build-release.sh
@@ -96,7 +96,7 @@ In alternativa firma manuale con apksigner:
   apksigner sign --ks dosbox-plus-release.jks --ks-pass:file store.password --key-pass:file key.password --out app-release-signed.apk app-release-unsigned.apk
 EOF
         echo "--- APK release ---"
-        ls -l /dist/*.apk
+        ls -l /dist/app-release.apk
         echo "--- Chiavi esportate ---"
         ls -l /dist/release-keys/
     '

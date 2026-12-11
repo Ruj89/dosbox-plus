@@ -60,6 +60,16 @@ jobs:
       - name: Fetch pinned dosbox-libretro sources
         run: bash scripts/fetch-libretro.sh
 
+      - name: Archive corresponding release source
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          source_dir="$RUNNER_TEMP/dosbox-plus-source"
+          core_dir=app/src/main/jni/dosbox-libretro
+          mkdir -p "$source_dir" dist
+          git archive --format=tar HEAD | tar -xf - -C "$source_dir"
+          cp -a "$core_dir" "$source_dir/$core_dir"
+          tar -czf dist/dosbox-plus-source.tar.gz -C "$RUNNER_TEMP" dosbox-plus-source
+
       - name: Run JVM tests
         run: gradle --no-daemon --console=plain test
 
@@ -74,7 +84,7 @@ jobs:
             echo "::warning::RELEASE_KEYSTORE_BASE64 is set, but RELEASE_STORE_PASSWORD is missing: the release will not be signed."
           fi
 
-      - name: Build release APKs
+      - name: Build release APK
         env:
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
@@ -82,7 +92,7 @@ jobs:
           ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.ANDROID_NDK }}
         run: |
           if [ -z "${RELEASE_STORE_FILE:-}" ]; then
-            echo "::notice::No release keystore configured: building unsigned release APKs."
+            echo "::notice::No release keystore configured: building an unsigned release APK."
           fi
           gradle --no-daemon --console=plain assembleRelease
           ls -l app/build/outputs/apk/release/
@@ -94,13 +104,14 @@ jobs:
           (cd dist && sha256sum *.apk > release-apks.sha256)
           cat dist/release-apks.sha256
 
-      - name: Upload APKs
+      - name: Upload release files
         uses: actions/upload-artifact@v4
         with:
-          name: release-apks
+          name: release-files
           path: |
             dist/*.apk
             dist/release-apks.sha256
+            dist/dosbox-plus-source.tar.gz
           retention-days: 14
 
   release:
@@ -110,16 +121,18 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Download APKs
+      - name: Download release files
         uses: actions/download-artifact@v4
         with:
-          name: release-apks
-          path: release-apks
+          name: release-files
+          path: release-files
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            release-apks/*.apk
-            release-apks/release-apks.sha256
+            release-files/*.apk
+            release-files/release-apks.sha256
+            release-files/dosbox-plus-source.tar.gz
+          fail_on_unmatched_files: true
           generate_release_notes: true

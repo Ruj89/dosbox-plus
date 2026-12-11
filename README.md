@@ -79,7 +79,7 @@ numeric keypad keys have distinct assignments, including in exported files.
 ## Reproducible build
 
 The Docker image pins Java 17, Android platform/NDK, CMake, and Gradle. To
-build and sign debug APKs with a persistent key, run:
+build and sign a debug APK with a persistent key, run:
 
 ```sh
 bash scripts/build-apk.sh
@@ -88,7 +88,7 @@ bash scripts/build-apk.sh
 The script creates the Docker volume `dosbox-plus-signing` and mounts `/root/.android`
 during signing. Android generates `debug.keystore` on first use and reuses
 the same key for subsequent builds: keep the volume even when rebuilding the image.
-The APKs are copied to `dist/`.
+The APK is copied to `dist/` and supports both `arm64-v8a` and `armeabi-v7a`.
 
 If you already have the `debug.keystore` used for an installed APK, copy it into
 the volume **before the first build**; otherwise, the new key will prevent you
@@ -109,7 +109,7 @@ bash scripts/build-apk.sh 2>&1 | tee build.log
 
 ### Build release firmata
 
-Per compilare gli APK release firmati con chiave persistente ed esportare
+Per compilare l'APK release firmato con chiave persistente ed esportare
 il backup delle chiavi per firme future, esegui:
 
 ```sh
@@ -118,7 +118,7 @@ bash scripts/build-release.sh
 
 Lo script crea il volume Docker `dosbox-plus-release-signing` (chiave
 RSA 3072 generata solo alla prima build), compila `assembleRelease` e copia
-in `dist/` gli APK firmati più il backup in `dist/release-keys/`
+in `dist/` l'APK firmato più il backup in `dist/release-keys/`
 (`dosbox-plus-release.jks`, `store.password`, `key.password`, `key.alias`,
 certificato pubblico `.pem`, checksum e `README.txt` con le istruzioni di
 reimport). Conserva una copia sicura di `dist/release-keys/` fuori da git:
@@ -152,7 +152,23 @@ PNG or JPEG files under the matching locale's `images/phoneScreenshots/` directo
 (for example, `fastlane/metadata/android/en-US/images/phoneScreenshots/1.png`).
 F-Droid reads this metadata from the source revision of the latest release it knows.
 
+With JDK 17, Gradle 8.10.2, Android SDK Platform 35, Build Tools 34.0.0 and
+NDK 27.2.12479018 installed, build from the repository root:
+
+```sh
+bash scripts/fetch-libretro.sh
+gradle --no-daemon :app:assembleRelease
+```
+
+Without a release keystore this produces
+`app/build/outputs/apk/release/app-release-unsigned.apk`, covering both ARM ABIs.
+
 ## Source and licensing
+
+DOSBox Plus is licensed under `GPL-2.0-or-later`; see [LICENSE](LICENSE) for the
+full text of GPL version 2. Each GitHub release includes
+`dosbox-plus-source.tar.gz` with the frontend and the patched core used to build
+the APK. The core remains copyright its respective authors.
 
 See [docs/UPSTREAM.md](docs/UPSTREAM.md). The JNI frontend hosts the libretro
 core directly and supplies software video, stereo audio, keyboard, and mouse
