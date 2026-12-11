@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,8 +81,10 @@ private val AppTypography = Typography(
             extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(12.dp),
             medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(26.dp), extraLarge = RoundedCornerShape(32.dp)
         ),
-        typography = AppTypography, content = content
-    )
+        typography = AppTypography
+    ) {
+        CompositionLocalProvider(LocalContentColor provides AppColors.onSurface, content = content)
+    }
 }
 
 /** Monospace accent used for DOS-flavoured labels (eyebrows, file names, commands). */

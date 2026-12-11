@@ -143,6 +143,15 @@ bash scripts/test-core-session.sh
 The script also accepts the path to a local copy of the core as its first argument.
 It uses a DOS test program included in the source tree, so no games are required.
 
+## F-Droid listing
+
+The [Fastlane metadata](fastlane/metadata/android/) contains the English and
+Italian store listings. Name release notes `changelogs/<versionCode>.txt`, using
+the version code from `app/build.gradle.kts`. Add phone screenshots as numbered
+PNG or JPEG files under the matching locale's `images/phoneScreenshots/` directory
+(for example, `fastlane/metadata/android/en-US/images/phoneScreenshots/1.png`).
+F-Droid reads this metadata from the source revision of the latest release it knows.
+
 ## Source and licensing
 
 See [docs/UPSTREAM.md](docs/UPSTREAM.md). The JNI frontend hosts the libretro

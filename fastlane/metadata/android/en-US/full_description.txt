@@ -1,0 +1,5 @@
+DOSBox Plus is an Android frontend for the dosbox-libretro core. Import a folder containing your DOS game files, choose the executable, and launch the game from your library. No games are included.
+
+Customize the on-screen controls separately for portrait and landscape. Use the visual editor to place and resize buttons, assign keys, adjust opacity, and test the layout before saving it.
+
+Share a control profile across games or give each game its own layout. Start with a preset or import and export profiles as JSON.

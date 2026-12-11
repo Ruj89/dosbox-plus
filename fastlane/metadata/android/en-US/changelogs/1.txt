@@ -1,0 +1,1 @@
+Initial release: import and launch DOS games, customize touch controls for portrait and landscape, and use, import, or export control profiles.

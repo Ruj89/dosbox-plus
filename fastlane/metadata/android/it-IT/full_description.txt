@@ -1,0 +1,5 @@
+DOSBox Plus è un'interfaccia Android per il core dosbox-libretro. Importa una cartella con i file del tuo gioco DOS, scegli l'eseguibile e avvia il gioco dalla libreria. Nessun gioco è incluso.
+
+Personalizza i comandi sullo schermo separatamente per l'orientamento verticale e orizzontale. Con l'editor visivo puoi posizionare e ridimensionare i pulsanti, assegnare i tasti, regolare l'opacità e provare la disposizione prima di salvarla.
+
+Usa un profilo di comandi condiviso o creane uno per ciascun gioco. Puoi partire da una configurazione predefinita oppure importare ed esportare i profili in formato JSON.

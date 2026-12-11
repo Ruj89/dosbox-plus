@@ -1,0 +1,1 @@
+Prima versione: importa e avvia giochi DOS, personalizza i comandi touch in verticale e in orizzontale e usa, importa o esporta i profili dei comandi.
