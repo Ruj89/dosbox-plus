@@ -1,6 +1,21 @@
+# Build the debug APK into dist/: docker compose run --build --rm build
 services:
   build:
     build:
       context: .
-      target: artifacts
-    # Run `docker build --output type=local,dest=dist .` to extract APKs.
+      target: build
+    command:
+      - bash
+      - -euo
+      - pipefail
+      - -c
+      - |
+        gradle --no-daemon --console=plain assembleDebug
+        cp app/build/outputs/apk/debug/*.apk /dist/
+    volumes:
+      - dosbox-plus-signing:/root/.android
+      - ./dist:/dist
+
+volumes:
+  dosbox-plus-signing:
+    name: dosbox-plus-signing
