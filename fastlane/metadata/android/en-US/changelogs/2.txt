@@ -1,0 +1,1 @@
+GitHub releases now include a signed APK for both 32-bit and 64-bit ARM devices.
