@@ -1,71 +1,82 @@
---- a/jni/Android.mk
-+++ b/jni/Android.mk
-@@ -6,7 +6,9 @@
+--- a/libretro/jni/Android.mk
++++ b/libretro/jni/Android.mk
+@@ -8,9 +8,11 @@
  ifeq ($(TARGET_ARCH_ABI), armeabi)
      WITH_DYNAREC := oldarm
  else ifeq ($(TARGET_ARCH_ABI), armeabi-v7a)
 -    WITH_DYNAREC := arm
-+    # The legacy ARM dynarec writes Linux syscall register r7 directly.
-+    # Modern Android NDK/Clang reserves r7, so use the portable CPU core.
++    # The ARMv7 dynarec writes to r7, which the Android NDK reserves.
++    WITH_DYNAREC :=
+ else ifeq ($(TARGET_ARCH_ABI), arm64-v8a)
+-    WITH_DYNAREC := arm64
++    # Keep the existing interpreter; this dynarec assumes 4 KiB host pages.
 +    WITH_DYNAREC :=
  else ifeq ($(TARGET_ARCH_ABI), x86)
-     WITH_DYNAREC := x86
+     WITH_DYNAREC := x86_generic
  else ifeq ($(TARGET_ARCH_ABI), x86_64)
-@@ -17,7 +19,10 @@
- 
- COMMONFLAGS += -D__LIBRETRO__ -DFRONTEND_SUPPORTS_RGB565 $(INCFLAGS) -DC_HAVE_MPROTECT="1"
-+# Keep warnings enabled for the local JNI host while isolating known legacy-core diagnostics.
-+COMMONFLAGS += -Wno-format -Wno-switch -Wno-deprecated-register -Wno-address-of-packed-member -Wno-unused-value -Wno-non-c-typedef-for-linkage -Wno-bitwise-conditional-parentheses -Wno-unused-result
-+
- 
+@@ -50,2 +52,2 @@
 -GIT_VERSION := " $(shell git rev-parse --short HEAD || echo unknown)"
-+GIT_VERSION := " 4024bf0"
- ifneq ($(GIT_VERSION)," unknown")
-     COMMONFLAGS += -DGIT_VERSION=\"$(GIT_VERSION)\"
- endif
---- a/src/hardware/dbopl.cpp
-+++ b/src/hardware/dbopl.cpp
-@@ -885,0 +886,3 @@ Channel* Channel::BlockTemplate( Chip* chip, Bit32u samples, Bit32s* output ) {
-+	case sm2Percussion:
-+	case sm3Percussion:
-+		break;
-@@ -949,0 +953,3 @@ Channel* Channel::BlockTemplate( Chip* chip, Bit32u samples, Bit32s* output ) {
-+		case sm2Percussion:
-+		case sm3Percussion:
-+			break;
---- a/libretro-common/libco/armeabi.c
-+++ b/libretro-common/libco/armeabi.c
-@@ -28,6 +28,8 @@ __asm__ (
-       ".align 2\n"
-       ".globl co_switch_arm\n"
-       ".globl _co_switch_arm\n"
-+      ".type co_switch_arm, %function\n"
-+      ".type _co_switch_arm, %function\n"
-       "co_switch_arm:\n"
-       "_co_switch_arm:\n"
-       " mov r3, sp\n"
-@@ -43,6 +45,8 @@ __asm__ (
-       ".align 4\n"
-       ".globl co_switch_arm\n"
-       ".globl _co_switch_arm\n"
-+      ".type co_switch_arm, %function\n"
-+      ".type _co_switch_arm, %function\n"
-       "co_switch_arm:\n"
-       "_co_switch_arm:\n"
-        "  stmia r1!, {r4, r5, r6, r7, r8, r9, r10, r11, sp, lr}\n"
---- a/libretro/libretro.cpp
-+++ b/libretro/libretro.cpp
-@@ -102,1 +102,1 @@
--static bool frontend_exit;
-+bool frontend_exit;
---- a/libretro/dos_gfx.cpp
-+++ b/libretro/dos_gfx.cpp
-@@ -56,1 +56,7 @@
--void GFX_Events(){}
-+extern bool frontend_exit;
-+void GFX_Events()
-+{
-+    // Unwind start_dosbox/Config before retro_deinit deletes its coroutine.
-+    // Otherwise mounted drives, memory and file handles survive every close.
-+    if (frontend_exit) throw 0;
-+}
+-SVN_VERSION := " $(shell cat ../svn)"
++GIT_VERSION := " a563bb5"
++SVN_VERSION := " $(shell cat $(CORE_DIR)/libretro/svn)"
+--- a/libretro/src/emu_thread.cpp
++++ b/libretro/src/emu_thread.cpp
+@@ -44,9 +44,15 @@
+ static void switchToMainWait()
+ {
+     std::unique_lock main_lock(main_mutex);
+     main_keep_waiting = false;
++    // A final notification must not wait for another retro_run:
++    // the frontend may proceed directly to retro_deinit and join us.
++    if (dosbox_exit) {
++        main_cv.notify_one();
++        return;
++    }
+     if (frontend_exit) {
+         throw EmuThreadCanceled();
+     }
+     main_lock.unlock();
+     std::unique_lock emu_lock(emu_mutex);
+@@ -69,9 +75,12 @@
+ static void switchToMainSpin()
+ {
+     emu_flag.test_and_set(std::memory_order_acquire);
+     main_flag.clear(std::memory_order_release);
++    if (dosbox_exit) {
++        return;
++    }
+     while (emu_flag.test_and_set(std::memory_order_acquire)) {
+         if (frontend_exit) {
+             throw EmuThreadCanceled();
+         }
+     }
+--- a/libretro/src/libretro.cpp
++++ b/libretro/src/libretro.cpp
+@@ -1818,10 +1818,9 @@
+ void retro_run()
+ {
+     if (dosbox_exit) {
+         if (emu_thread.joinable()) {
+-            switchThread();
+             try {
+                 emu_thread.join();
+             }
+             catch (...) {
+             }
+@@ -1883,7 +1882,15 @@
+     /* Run emulator */
+     auto current_gfx_fps = render.src.fps;
+     fakeTimingReset();
+-    while (switchThread() == ThreadSwitchReason::VideoModeChange) {
++    while (true) {
++        const auto reason = switchThread();
++        // The emulation thread can already be freeing DOSBox state.
++        if (dosbox_exit) {
++            return;
++        }
++        if (reason != ThreadSwitchReason::VideoModeChange) {
++            break;
++        }
+         update_gfx_mode(run_synced && render.src.fps != current_gfx_fps);
+         current_gfx_fps = render.src.fps;
+     }

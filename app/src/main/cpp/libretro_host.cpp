@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "libretro_core.h"
+#include "libretro_options.h"
 
 namespace {
 std::atomic<bool> running{false};
@@ -27,6 +28,7 @@ std::string save_dir;
 std::string content_dir;
 retro_pixel_format pixel_format = RETRO_PIXEL_FORMAT_XRGB8888;
 retro_keyboard_event_t keyboard_callback = nullptr;
+LibretroOptions core_options;
 
 std::mutex frame_mutex;
 std::vector<jint> frame;
@@ -67,10 +69,14 @@ bool environment(unsigned command, void *data) {
             pixel_format = *static_cast<retro_pixel_format *>(data); return true;
         case RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK:
             keyboard_callback = static_cast<retro_keyboard_callback *>(data)->callback; return true;
+        case RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION:
+            *static_cast<unsigned *>(data) = 1; return true;
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS:
+            core_options.set_defaults(static_cast<const retro_core_option_definition *>(data)); return true;
         case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
             *static_cast<bool *>(data) = false; return true;
         case RETRO_ENVIRONMENT_GET_VARIABLE:
-            static_cast<retro_variable *>(data)->value = nullptr; return false;
+            return core_options.get(*static_cast<retro_variable *>(data));
         case RETRO_ENVIRONMENT_SHUTDOWN:
             shutdown_requested = true; return true;
         case RETRO_ENVIRONMENT_SET_GEOMETRY:
@@ -209,9 +215,7 @@ void run_core(std::string content_path) {
         game.path = content_path.c_str();
         loaded = core->load_game(&game);
         if (!loaded) throw std::runtime_error("DOSBox rejected the game configuration");
-        // This core installs its keyboard callback in MAPPER_Init, which is
-        // reached via port configuration, not retro_init. Without this call
-        // every touchscreen key was silently discarded by input_poll.
+        // Port configuration registers the keyboard callback used by input_poll.
         core->set_controller_port_device(0, RETRO_DEVICE_KEYBOARD);
         running = true;
         core_state = CoreState::RUNNING;

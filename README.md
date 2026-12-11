@@ -134,7 +134,7 @@ docker run --rm dosbox-plus-build gradle --no-daemon test
 ```
 
 To verify restarts, video, and keyboard behavior on the real core, on Linux with GCC,
-Make, and binutils, and after downloading the upstream source:
+Make, binutils, CMake, Ninja, and pkg-config, and after downloading the upstream source:
 
 ```sh
 bash scripts/test-core-session.sh
@@ -152,11 +152,13 @@ PNG or JPEG files under the matching locale's `images/phoneScreenshots/` directo
 (for example, `fastlane/metadata/android/en-US/images/phoneScreenshots/1.png`).
 F-Droid reads this metadata from the source revision of the latest release it knows.
 
-With JDK 17, Gradle 8.10.2, Android SDK Platform 35, Build Tools 34.0.0 and
-NDK 27.2.12479018 installed, build from the repository root:
+With JDK 17, Gradle 8.10.2, Make, Android SDK Platform 35, Build Tools 34.0.0,
+NDK 27.2.12479018 and SDK CMake 3.22.1 installed, set `ANDROID_HOME` to the SDK
+directory and build from the repository root:
 
 ```sh
 bash scripts/fetch-libretro.sh
+bash scripts/build-libretro-android-deps.sh
 gradle --no-daemon :app:assembleRelease
 ```
 

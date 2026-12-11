@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-commit="4024bf0048c261db58ef98cb5e16de291c429f4e"
-sha256="49582f2c3a3abcf32819d25ec428d6350e15742e4642c9da8cdac7b8a76e8d79"
+commit="a563bb5e9753f207d74e9d8c417d793b784fa4be"
+sha256="f25821af18acd6ca6598d2366e2d0d9bf901b1111f35142d99b815b238baa44d"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 destination="$root/app/src/main/jni/dosbox-libretro"
 archive="$root/upstream/dosbox-libretro-$commit.tar.gz"

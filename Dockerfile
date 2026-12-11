@@ -13,11 +13,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl unzip ca-c
  && unzip -q /tmp/gradle.zip -d /opt && mv /opt/gradle-${GRADLE_VERSION}/* /opt/gradle/ \
  && yes | sdkmanager --licenses >/dev/null \
  && sdkmanager "platform-tools" "platforms;android-${ANDROID_PLATFORM}" "build-tools;35.0.0" "cmake;3.22.1" "ndk;${ANDROID_NDK}"
-RUN apt-get update && apt-get install -y --no-install-recommends patch && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends make patch && rm -rf /var/lib/apt/lists/*
 RUN sdkmanager "build-tools;34.0.0"
 WORKDIR /src
 COPY scripts/fetch-libretro.sh scripts/fetch-libretro.sh
+COPY scripts/build-libretro-android-deps.sh scripts/build-libretro-android-deps.sh
 COPY patches/dosbox-libretro-android.patch patches/dosbox-libretro-android.patch
-RUN ./scripts/fetch-libretro.sh
+RUN ./scripts/fetch-libretro.sh && bash scripts/build-libretro-android-deps.sh
 COPY . .
 RUN gradle --no-daemon --console=plain test

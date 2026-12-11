@@ -5,8 +5,8 @@
 #include <string>
 #include "libretro.h"
 
-// The pinned DOSBox core is not reentrant: retro_deinit leaves process globals,
-// including libco's mainThread, alive. Load a fresh library for each session.
+// The core leaves session globals and the frontend thread ID in the library.
+// Load it on the worker thread and unload it after each session.
 // This host must NOT link against libretro.so (which would keep it loaded).
 class LibretroCore {
 public:

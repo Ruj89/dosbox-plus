@@ -68,6 +68,9 @@ jobs:
           cp -a "$core_dir" "$source_dir/$core_dir"
           tar -czf dist/dosbox-plus-source.tar.gz -C "$RUNNER_TEMP" dosbox-plus-source
 
+      - name: Build Android core dependencies
+        run: bash scripts/build-libretro-android-deps.sh
+
       - name: Run JVM tests
         run: gradle --no-daemon --console=plain test
 
